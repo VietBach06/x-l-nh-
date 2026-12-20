@@ -81,12 +81,12 @@ Các file được ghi vào `output/`, hoặc vào thư mục kết quả đã c
 
 ### Màu trên ảnh kiểm tra
 
-| Màu | Ý nghĩa |
-|---|---|
-| Xanh lá | Ô tô rõ, đã nhận |
-| Cam | Ô tô mờ nhưng vẫn nhận (có cảnh báo) |
-| Đỏ | Tô nhiều ô trong một câu (không tính) |
-| Tím | Vết mờ hoặc bẩn, không chắc nên để trống (có cảnh báo) |
+| Màu | Khi chỉ nhận diện (không file đáp án) | Khi chấm điểm (có file đáp án) |
+|---|---|---|
+| Xanh lá | Ô tô rõ, đã nhận | Đáp án đúng *(và SBD/Mã đề đã nhận)* |
+| Đỏ | Tô nhiều ô trong một câu | Ô thí sinh tô sai hoặc tô nhiều ô |
+| Cam | Ô tô mờ nhưng vẫn nhận (có cảnh báo) | Ô tô mờ (có cảnh báo) |
+| Tím | Vết mờ hoặc bẩn, để trống (có cảnh báo) | Vết mờ hoặc bẩn, để trống (có cảnh báo) |
 
 Trong CSV: `_` là ô hoặc cột để trống, `*` là tô nhiều ô.
 
