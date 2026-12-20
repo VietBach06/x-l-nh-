@@ -83,7 +83,7 @@ P3_COMMA_COLS = [1, 2]
 
 BUBBLE_INNER_R = 4
 BUBBLE_RING_R = (6.0, 8.5)
-BUBBLE_SEARCH = {"sbd": 2, "p1": 3, "p2": 3, "p3": 4}
+BUBBLE_SEARCH = {"sbd": 3, "p1": 4, "p2": 4, "p3": 5}
 
 FILL_MIN = 0.12
 FILL_MARGIN = 0.10
