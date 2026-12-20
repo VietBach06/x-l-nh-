@@ -20,14 +20,17 @@ Hệ thống chấm phiếu trắc nghiệm mẫu THPT 2025 (Đề 1, Project X�
 python app.py
 ```
 
-1. (Không bắt buộc) chọn **file đáp án** nếu muốn tính điểm, và chọn **thư mục kết quả**.
-2. Bấm **Chấm cả thư mục** để chấm mọi ảnh trong thư mục ảnh, kể cả thư mục con. Hoặc bấm **Chọn ảnh lẻ và chấm...** để chọn một hay vài ảnh.
-3. Bảng kết quả:
+1. (Không bắt buộc) chọn **file đáp án** nếu muốn tính điểm (nếu có sẵn `dap_an.csv` cạnh code thì giao diện tự nạp sẵn), và chọn **thư mục kết quả**.
+2. Bấm **Chấm cả thư mục** để chấm mọi ảnh trong thư mục ảnh, kể cả thư mục con. Hoặc bấm **Chọn ảnh lẻ và chấm...** để chọn một hay vài ảnh (có hỗ trợ tùy chọn **Ảnh đã nắn sẵn** cho cả hai chế độ).
+3. Thanh thống kê phía trên bảng hiển thị tổng số phiếu, số phiếu thành công/lỗi/cảnh báo, điểm trung bình và điểm cao nhất/thấp nhất.
+4. Bảng kết quả:
    - dòng vàng = phiếu có cảnh báo cần xem lại;
    - dòng đỏ = phiếu lỗi, kèm lý do.
 
-   Bấm một dòng để xem ảnh đã chấm ở khung bên phải; bấm đúp để mở ảnh cỡ lớn.
-4. Dùng các nút **Mở CSV**, **Mở JSON** và **Mở thư mục kết quả** để xem file đã lưu.
+   Bấm một dòng để xem ở khung bên phải gồm 2 tab:
+   - **Ảnh kiểm tra**: xem ảnh đã khoanh màu; bấm đúp vào dòng để mở ảnh cỡ lớn.
+   - **Chi tiết từng câu**: đối chiếu từng câu (*HS tô / Đáp án / Kết quả / Điểm*), tô màu xanh (đúng), vàng (đúng một phần P.II), đỏ (sai/trống); có ô lọc **Chỉ xem câu sai**.
+5. Dùng các nút **Mở CSV**, **Mở JSON** và **Mở thư mục kết quả** để xem file đã lưu.
 
 ### Dòng lệnh
 
