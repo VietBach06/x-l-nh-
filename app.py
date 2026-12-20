@@ -63,6 +63,7 @@ class UngDung(tk.Tk):
         self.da_nan = tk.BooleanVar(value=False)
 
         self._tao_khung_chon()
+        self._tao_thong_ke()
         giua = ttk.PanedWindow(self, orient="horizontal")
         giua.pack(fill="both", expand=True, padx=8)
         giua.add(self._tao_bang(giua), weight=3)
@@ -105,6 +106,12 @@ class UngDung(tk.Tk):
         ttk.Button(nut, text="Mở JSON",
                    command=lambda: mo_file(os.path.join(ra.get(), "output.json"))).pack(side="left", padx=6)
         ttk.Button(nut, text="Mở thư mục kết quả", command=lambda: mo_file(ra.get())).pack(side="left")
+
+    def _tao_thong_ke(self):
+        khung = ttk.Frame(self, padding=(12, 0, 12, 6))
+        khung.pack(fill="x")
+        self.nhan_thong_ke = ttk.Label(khung, text="Sẵn sàng — chọn thư mục hoặc ảnh lẻ để chấm")
+        self.nhan_thong_ke.pack(side="left")
 
     def _tao_bang(self, cha):
         khung = ttk.Frame(cha)
@@ -190,6 +197,7 @@ class UngDung(tk.Tk):
         self.anh_dang_xem = None
         self.bang_chi_tiet.delete(*self.bang_chi_tiet.get_children())
         self.nhan_chi_tiet.configure(text="Chọn một thí sinh ở bảng bên trái")
+        self.nhan_thong_ke.configure(text="Đang chấm phiếu...")
         self.nhat_ky.configure(state="normal")
         self.nhat_ky.delete("1.0", "end")
         self.nhat_ky.configure(state="disabled")
@@ -265,6 +273,17 @@ class UngDung(tk.Tk):
         dau_tien = self.bang.get_children()
         if dau_tien:
             self.bang.selection_set(dau_tien[0])
+        self._cap_nhat_thong_ke(ket_qua, loi)
+
+    def _cap_nhat_thong_ke(self, ket_qua, loi):
+        tong = len(ket_qua) + len(loi)
+        so_cb = sum(1 for r in ket_qua if r["kq"]["canh_bao"])
+        cac_diem = [r["diem"]["tong_diem"] for r in ket_qua if r["diem"] is not None]
+        dong = f"Tổng: {tong} phiếu  |  Thành công: {len(ket_qua)}  |  Lỗi: {len(loi)}  |  Cảnh báo: {so_cb}"
+        if cac_diem:
+            tb = sum(cac_diem) / len(cac_diem)
+            dong += f"  |  Đã chấm: {len(cac_diem)}  |  Điểm TB: {tb:.2f} (Cao nhất: {max(cac_diem):.2f}, Thấp nhất: {min(cac_diem):.2f})"
+        self.nhan_thong_ke.configure(text=dong)
 
     def _cap_nhat_chi_tiet(self):
         self.bang_chi_tiet.delete(*self.bang_chi_tiet.get_children())
