@@ -31,7 +31,26 @@ def find_marks(gray):
         if 0.005 < rel_w < 0.03 and 1.0 < ratio < 6 and fill > 0.6:
             marks.append((cx, cy))
     return marks
-
+    
+def find_marks_thich_nghi(gray):
+    """Tìm vạch định vị bằng ngưỡng thích nghi (dự phòng khi ảnh có bóng đổ / sáng không đều)."""
+    w = gray.shape[1]
+    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+    block = max(25, int(w * 0.03) | 1)
+    th = cv2.adaptiveThreshold(blur, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, block, 12)
+    contours, _ = cv2.findContours(th, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    marks = []
+    for cnt in contours:
+        (cx, cy), (rw, rh), _ = cv2.minAreaRect(cnt)
+        dai, ngan = max(rw, rh), min(rw, rh)
+        if ngan < 1:
+            continue
+        ratio = dai / ngan
+        fill = cv2.contourArea(cnt) / (rw * rh)
+        rel_w = (dai + 1) / w
+        if 0.005 < rel_w < 0.03 and 1.0 < ratio < 6 and fill > 0.6:
+            marks.append((cx, cy))
+    return marks
 
 def _cot_ben_phai(marks, img_w):
     """Chọn các vạch nằm trên đường gần thẳng đứng ở phía phải nhất (chịu được ảnh nghiêng, có lề).
@@ -324,11 +343,15 @@ def tinh_chinh_ecc(warped_gray, vung_anh):
 
 
 def cac_vung_cuc_bo():
-    """Các khối ô tinh chỉnh riêng (x0, y0, x1, y1) theo toạ độ chuẩn: khối SBD + mã đề, 4 bảng
-    Phần I, 4 bảng Phần II, 6 cột câu Phần III."""
+    """Các khối ô tinh chỉnh riêng (x0, y0, x1, y1) theo toạ độ chuẩn: tách riêng SBD, mã đề,
+    4 bảng Phần I, 4 bảng Phần II, 6 cột câu Phần III."""
     le = 15
-    vung = [(min(config.SBD_COLS_X) - le, min(config.SBD_ROWS_Y) - le,
-             max(config.MA_DE_COLS_X) + le, max(config.SBD_ROWS_Y) + le)]
+    vung = [
+        (min(config.SBD_COLS_X) - le, min(config.SBD_ROWS_Y) - le,
+         max(config.SBD_COLS_X) + le, max(config.SBD_ROWS_Y) + le),
+        (min(config.MA_DE_COLS_X) - le, min(config.SBD_ROWS_Y) - le,
+         max(config.MA_DE_COLS_X) + le, max(config.SBD_ROWS_Y) + le),
+    ]
     vung += [(x, y, x + w, y + h) for x, y, w, h in config.BOX_DST[:8]]
     x, y, w, h = config.BOX_DST[8]
     vung += [(x + i * w / 6, y, x + (i + 1) * w / 6, y + h) for i in range(6)]
@@ -336,12 +359,7 @@ def cac_vung_cuc_bo():
 
 
 def tinh_chinh_cuc_bo(warped_gray, vung_anh):
-    """Sau phép nắn chung cho cả trang, mỗi khối ô còn có thể lệch vài px (giấy cong/gợn, phép
-    homography chỉ là phương án dung hoà cho cả trang: vùng mã đề 0033 lệch ~4 px, quá cửa sổ dò
-    ±2 px của detector). Ở đây dò thêm độ dịch riêng cho từng khối (cac_vung_cuc_bo) bằng ECC tịnh
-    tiến ở độ phân giải đầy đủ, so với ảnh mẫu trong khối đó.
-    Chỉ nhận độ dịch <= config.LECH_CUC_BO_TOI_DA px và làm tăng độ tương quan.
-    Trả về danh sách (x0, y0, x1, y1, dx, dy): ô có toạ độ chuẩn trong khối nằm ở (x + dx, y + dy)."""
+    """Dò thêm độ dịch riêng cho từng khối ô bằng ECC tịnh tiến so với ảnh mẫu."""
     mau_goc = _anh_mau()
     if mau_goc is None:
         return []
@@ -349,12 +367,12 @@ def tinh_chinh_cuc_bo(warped_gray, vung_anh):
     mau_mo = cv2.GaussianBlur(mau_goc, (5, 5), 1.0)
     mask = np.ones(net.shape, np.uint8) if vung_anh is None else (vung_anh > 0).astype(np.uint8)
     H, W = net.shape
-    le, kq = 12, []
+    le, kq = 18, []
     for x0, y0, x1, y1 in cac_vung_cuc_bo():
         a, b = max(int(x0) - le, 0), max(int(y0) - le, 0)
         c, d = min(int(x1) + le, W), min(int(y1) + le, H)
         mau, anh, m = mau_mo[b:d, a:c], net[b:d, a:c], mask[b:d, a:c]
-        if m.mean() < 0.9:  # khối bị cắt / ngoài ảnh: không đủ dữ liệu
+        if m.mean() < 0.6:
             continue
         Wt = np.eye(2, 3, dtype=np.float32)
         try:
@@ -367,7 +385,6 @@ def tinh_chinh_cuc_bo(warped_gray, vung_anh):
         if np.hypot(dx, dy) <= config.LECH_CUC_BO_TOI_DA and sau > truoc:
             kq.append((x0, y0, x1, y1, dx, dy))
     return kq
-
 
 def warp_paper(image, debug=False):
     """Nắn phiếu về ảnh chuẩn 1000x1400 qua 4 bước.
@@ -386,6 +403,11 @@ def warp_paper(image, debug=False):
     tien_xu_ly = False
     all_marks = find_marks(gray)
     marks, dst_marks, ly_do = ghep_vach(all_marks, gray.shape[1])
+    if marks is None and not ly_do.startswith("Không đúng mẫu"):
+        all_marks3 = find_marks_thich_nghi(gray)
+        marks3, dst3, ly_do3 = ghep_vach(all_marks3, gray.shape[1])
+        if marks3 is not None:
+            all_marks, marks, dst_marks, tien_xu_ly = all_marks3, marks3, dst3, True
     if marks is None and not ly_do.startswith("Không đúng mẫu"):
         _, tang_cuong = preprocess.preprocess_image(image)
         all_marks2 = find_marks(tang_cuong)
