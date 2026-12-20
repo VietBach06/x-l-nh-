@@ -37,24 +37,45 @@ def ban_do_do_toi(warped):
 
 def _do_cac_diem(long_o, vanh, toa_do, do_rong_do):
     """toa_do: mảng (..., 2) tọa độ chuẩn (x, y).
-    Trả về (điểm (...), tâm_thật (..., 2), độ_tối_vành (...)).
-    độ_tối_vành tại tâm đã chọn: tâm đúng thì vành trùng viền in của ô nên tối;
-    vành nhạt bất thường nghĩa là tâm thật nằm ngoài cửa sổ dò, lòng ô đo được đang dính viền ô."""
+    Trả về (điểm (...), tâm_thật (..., 2), độ_tối_vành (...))."""
     H, W = long_o.shape
     s = do_rong_do
     pts = np.asarray(toa_do, dtype=np.float64).reshape(-1, 2)
     diem = np.zeros(len(pts), dtype=np.float32)
     tam = np.zeros((len(pts), 2), dtype=np.int32)
     do_vanh = np.zeros(len(pts), dtype=np.float32)
+
+    lech = np.zeros((len(pts), 2), dtype=np.int32)
+    goc = np.zeros((len(pts), 2), dtype=np.int32)
+    la_o_to = np.zeros(len(pts), dtype=bool)
+
     for i, (x, y) in enumerate(pts):
         cx = min(max(int(round(x)), s), W - 1 - s)
         cy = min(max(int(round(y)), s), H - 1 - s)
+        goc[i] = (cx, cy)
         cua_so = vanh[cy - s:cy + s + 1, cx - s:cx + s + 1] - long_o[cy - s:cy + s + 1, cx - s:cx + s + 1]
         dy, dx = np.unravel_index(int(np.argmax(cua_so)), cua_so.shape)
         tx, ty = cx + dx - s, cy + dy - s
+        lech[i] = (dx - s, dy - s)
         diem[i] = long_o[ty, tx]
         tam[i] = (tx, ty)
         do_vanh[i] = vanh[ty, tx]
+        if long_o[cy, cx] >= 0.22:
+            la_o_to[i] = True
+
+    # Với ô tô đậm: dùng trung vị độ lệch các ô trống để tránh bị (vanh - long_o) đẩy ra mép trắng
+    o_trong = ~la_o_to & (diem < 0.18)
+    if np.any(o_trong):
+        dx_tb = int(round(float(np.median(lech[o_trong, 0]))))
+        dy_tb = int(round(float(np.median(lech[o_trong, 1]))))
+        for i in np.where(la_o_to)[0]:
+            tx = min(max(int(goc[i, 0]) + dx_tb, 0), W - 1)
+            ty = min(max(int(goc[i, 1]) + dy_tb, 0), H - 1)
+            if long_o[ty, tx] > diem[i]:
+                diem[i] = long_o[ty, tx]
+                tam[i] = (tx, ty)
+                do_vanh[i] = vanh[ty, tx]
+
     hinh = np.asarray(toa_do).shape[:-1]
     return diem.reshape(hinh), tam.reshape(hinh + (2,)), do_vanh.reshape(hinh)
 
