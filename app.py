@@ -59,7 +59,6 @@ class UngDung(tk.Tk):
         self.anh_dang_xem = None
         self.anh_goc_xem = None
         self.duong_dan_anh_xem = None
-        self.ti_le_zoom = None  # None = tự vừa khung
         self._hen_ve_anh = None
         self.chi_xem_sai = tk.BooleanVar(value=False)
         self.bo_loc = tk.StringVar(value="tat_ca")
@@ -152,31 +151,14 @@ class UngDung(tk.Tk):
         so_tay = ttk.Notebook(cha)
 
         tab_anh = ttk.Frame(so_tay, padding=4)
-        thanh_zoom = ttk.Frame(tab_anh)
-        thanh_zoom.pack(fill="x", pady=(0, 4))
-        ttk.Button(thanh_zoom, text="Vừa khung", width=10, command=lambda: self._dat_zoom(None)).pack(side="left")
-        ttk.Button(thanh_zoom, text="−", width=3, command=lambda: self._buoc_zoom(-0.2)).pack(side="left", padx=(4, 2))
-        ttk.Button(thanh_zoom, text="100%", width=6, command=lambda: self._dat_zoom(1.0)).pack(side="left", padx=2)
-        ttk.Button(thanh_zoom, text="+", width=3, command=lambda: self._buoc_zoom(0.2)).pack(side="left", padx=(2, 6))
-        self.nhan_zoom = ttk.Label(thanh_zoom, text="Vừa khung")
-        self.nhan_zoom.pack(side="left")
-        ttk.Button(thanh_zoom, text="Mở ảnh lớn", command=lambda: self._mo_anh_kiem_tra(None)).pack(side="right")
+        thanh_tren = ttk.Frame(tab_anh)
+        thanh_tren.pack(fill="x", pady=(0, 4))
+        ttk.Button(thanh_tren, text="Mở ảnh lớn", command=lambda: self._mo_anh_kiem_tra(None)).pack(side="right")
 
-        khung_cv = ttk.Frame(tab_anh)
-        khung_cv.pack(fill="both", expand=True)
-        self.khung_anh = tk.Canvas(khung_cv, highlightthickness=0, bg="#f0f0f0")
-        cuon_y = ttk.Scrollbar(khung_cv, orient="vertical", command=self.khung_anh.yview)
-        cuon_x = ttk.Scrollbar(khung_cv, orient="horizontal", command=self.khung_anh.xview)
-        self.khung_anh.configure(yscrollcommand=cuon_y.set, xscrollcommand=cuon_x.set)
-        self.khung_anh.grid(row=0, column=0, sticky="nsew")
-        cuon_y.grid(row=0, column=1, sticky="ns")
-        cuon_x.grid(row=1, column=0, sticky="ew")
-        khung_cv.rowconfigure(0, weight=1)
-        khung_cv.columnconfigure(0, weight=1)
+        self.khung_anh = tk.Canvas(tab_anh, highlightthickness=0, bg="#f0f0f0")
+        self.khung_anh.pack(fill="both", expand=True)
         self.khung_anh.bind("<Configure>", self._khi_doi_co_anh)
-        self.khung_anh.bind("<ButtonPress-1>", lambda e: self.khung_anh.scan_mark(e.x, e.y))
-        self.khung_anh.bind("<B1-Motion>", lambda e: self.khung_anh.scan_dragto(e.x, e.y, gain=1))
-        self.khung_anh.bind("<MouseWheel>", self._khi_cuon_anh)
+        self.khung_anh.bind("<Double-1>", self._mo_anh_kiem_tra)
         self._ve_chu_khung_anh("Chưa có ảnh")
         so_tay.add(tab_anh, text="Ảnh kiểm tra")
 
@@ -377,61 +359,32 @@ class UngDung(tk.Tk):
         w = max(200, self.khung_anh.winfo_width())
         h = max(200, self.khung_anh.winfo_height())
         self.khung_anh.create_text(w // 2, h // 2, text=chu, fill="#555555")
-        self.khung_anh.configure(scrollregion=(0, 0, w, h))
-
-    def _ti_le_hien_tai(self):
-        if self.anh_goc_xem is None:
-            return 1.0
-        if self.ti_le_zoom is not None:
-            return self.ti_le_zoom
-        h, w = self.anh_goc_xem.shape[:2]
-        cw = max(120, self.khung_anh.winfo_width() - 8)
-        ch = max(120, self.khung_anh.winfo_height() - 8)
-        return min(cw / w, ch / h)
 
     def _ve_lai_anh(self):
         self._hen_ve_anh = None
         if self.anh_goc_xem is None:
             return
-        ti_le = max(0.15, min(2.5, self._ti_le_hien_tai()))
+        h, w = self.anh_goc_xem.shape[:2]
+        cw = max(120, self.khung_anh.winfo_width() - 8)
+        ch = max(120, self.khung_anh.winfo_height() - 8)
+        ti_le = min(1.0, cw / w, ch / h)
         self.anh_dang_xem = anh_tk_tu_mang(self.anh_goc_xem, ti_le)
         if self.anh_dang_xem is None:
             self._ve_chu_khung_anh("Không đọc được ảnh kiểm tra")
             return
         self.khung_anh.delete("all")
-        iw, ih = self.anh_dang_xem.width(), self.anh_dang_xem.height()
-        cw = max(iw, self.khung_anh.winfo_width())
-        ch = max(ih, self.khung_anh.winfo_height())
-        self.khung_anh.create_image(cw // 2, ch // 2, image=self.anh_dang_xem, anchor="center")
-        self.khung_anh.configure(scrollregion=(0, 0, cw, ch))
-        phan_tram = int(round(ti_le * 100))
-        self.nhan_zoom.configure(text=f"Vừa khung ({phan_tram}%)" if self.ti_le_zoom is None else f"{phan_tram}%")
+        self.khung_anh.create_image(
+            self.khung_anh.winfo_width() // 2,
+            self.khung_anh.winfo_height() // 2,
+            image=self.anh_dang_xem, anchor="center",
+        )
 
     def _khi_doi_co_anh(self, _event):
-        if self.anh_goc_xem is None or self.ti_le_zoom is not None:
+        if self.anh_goc_xem is None:
             return
         if self._hen_ve_anh is not None:
             self.after_cancel(self._hen_ve_anh)
         self._hen_ve_anh = self.after(60, self._ve_lai_anh)
-
-    def _dat_zoom(self, gia_tri):
-        self.ti_le_zoom = gia_tri
-        self._ve_lai_anh()
-
-    def _buoc_zoom(self, delta):
-        if self.anh_goc_xem is None:
-            return
-        hien_tai = self._ti_le_hien_tai()
-        self.ti_le_zoom = max(0.25, min(2.5, round(hien_tai + delta, 2)))
-        self._ve_lai_anh()
-
-    def _khi_cuon_anh(self, event):
-        if self.anh_goc_xem is None:
-            return
-        if event.state & 0x4:  # Giữ Ctrl + lăn chuột để phóng to/thu nhỏ
-            self._buoc_zoom(0.15 if event.delta > 0 else -0.15)
-        else:
-            self.khung_anh.yview_scroll(int(-1 * (event.delta / 120)), "units")
 
     def _xem_truoc(self, _event):
         self._cap_nhat_chi_tiet()
