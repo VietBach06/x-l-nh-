@@ -47,12 +47,13 @@ def _do_cac_diem(long_o, vanh, toa_do, do_rong_do):
 
     lech = np.zeros((len(pts), 2), dtype=np.int32)
     goc = np.zeros((len(pts), 2), dtype=np.int32)
-    la_o_to = np.zeros(len(pts), dtype=bool)
+    diem_goc = np.zeros(len(pts), dtype=np.float32)
 
     for i, (x, y) in enumerate(pts):
         cx = min(max(int(round(x)), s), W - 1 - s)
         cy = min(max(int(round(y)), s), H - 1 - s)
         goc[i] = (cx, cy)
+        diem_goc[i] = long_o[cy, cx]
         cua_so = vanh[cy - s:cy + s + 1, cx - s:cx + s + 1] - long_o[cy - s:cy + s + 1, cx - s:cx + s + 1]
         dy, dx = np.unravel_index(int(np.argmax(cua_so)), cua_so.shape)
         tx, ty = cx + dx - s, cy + dy - s
@@ -60,11 +61,11 @@ def _do_cac_diem(long_o, vanh, toa_do, do_rong_do):
         diem[i] = long_o[ty, tx]
         tam[i] = (tx, ty)
         do_vanh[i] = vanh[ty, tx]
-        if long_o[cy, cx] >= 0.22:
-            la_o_to[i] = True
 
-    # Với ô tô đậm: dùng trung vị độ lệch các ô trống để tránh bị (vanh - long_o) đẩy ra mép trắng
-    o_trong = ~la_o_to & (diem < 0.18)
+    # Ngưỡng động theo phân vị 25% của chính vùng đó (tránh nhận nhầm chữ số in đậm 0, 6, 8, 9)
+    nen_vung = float(np.percentile(diem, 25))
+    o_trong = diem < nen_vung + 0.05
+    la_o_to = diem_goc >= max(0.22, nen_vung + 0.18)
     if np.any(o_trong):
         dx_tb = int(round(float(np.median(lech[o_trong, 0]))))
         dy_tb = int(round(float(np.median(lech[o_trong, 1]))))
