@@ -175,7 +175,7 @@ def cham_cac_anh(thu_muc_vao, files, thu_muc_ra, da_nan=False, dap_an=None, in_r
                 kq["canh_bao"].append(ly_do)
 
         anh_kt = os.path.join(thu_muc_kt, f"{ten_goc}.jpg")
-        ghi_anh(anh_kt, exporter.ve_ket_qua(warped, kq, diem))
+        ghi_anh(anh_kt, exporter.ve_ket_qua(warped, kq, diem, dap_an))
         ket_qua.append({"file": filename, "info": info, "kq": kq, "diem": diem, "anh_kiem_tra": anh_kt})
         ds_json.append(exporter.du_lieu_json(os.path.abspath(os.path.join(thu_muc_vao, filename)),
                                              os.path.abspath(anh_kt), kq))

@@ -51,10 +51,13 @@ class UngDung(tk.Tk):
         self.geometry("1280x760")
         self.hang_doi = queue.Queue()
         self.ket_qua = {}
+        self.ds_ket_qua = []
+        self.ds_loi = []
         self.dap_an_hien_tai = None
         self.dang_cham = False
         self.anh_dang_xem = None
         self.chi_xem_sai = tk.BooleanVar(value=False)
+        self.bo_loc = tk.StringVar(value="tat_ca")
 
         self.thu_muc_vao = tk.StringVar(value=config.INPUT_DIR)
         self.thu_muc_ra = tk.StringVar(value=config.OUTPUT_DIR)
@@ -106,12 +109,20 @@ class UngDung(tk.Tk):
         ttk.Button(nut, text="Mở JSON",
                    command=lambda: mo_file(os.path.join(ra.get(), "output.json"))).pack(side="left", padx=6)
         ttk.Button(nut, text="Mở thư mục kết quả", command=lambda: mo_file(ra.get())).pack(side="left")
+        ttk.Button(nut, text="Mở đáp án",
+                   command=lambda: mo_file(self.file_dap_an.get().strip())).pack(side="left", padx=(6, 0))
 
     def _tao_thong_ke(self):
         khung = ttk.Frame(self, padding=(12, 0, 12, 6))
         khung.pack(fill="x")
         self.nhan_thong_ke = ttk.Label(khung, text="Sẵn sàng — chọn thư mục hoặc ảnh lẻ để chấm")
         self.nhan_thong_ke.pack(side="left")
+        loc = ttk.Frame(khung)
+        loc.pack(side="right")
+        ttk.Label(loc, text="Lọc:").pack(side="left", padx=(0, 4))
+        for gia_tri, nhan in (("tat_ca", "Tất cả"), ("canh_bao", "Có cảnh báo"), ("loi", "Phiếu lỗi")):
+            ttk.Radiobutton(loc, text=nhan, value=gia_tri, variable=self.bo_loc,
+                            command=self._loc_bang).pack(side="left", padx=3)
 
     def _tao_bang(self, cha):
         khung = ttk.Frame(cha)
@@ -192,6 +203,8 @@ class UngDung(tk.Tk):
                 return False, None
         self.bang.delete(*self.bang.get_children())
         self.ket_qua.clear()
+        self.ds_ket_qua = []
+        self.ds_loi = []
         self.dap_an_hien_tai = dap_an
         self.nhan_anh.configure(image="", text="Chưa có ảnh")
         self.anh_dang_xem = None
@@ -261,19 +274,38 @@ class UngDung(tk.Tk):
         self.nut_anh_le.configure(state="normal")
 
     def _hien_ket_qua(self, ket_qua, loi):
-        for r in ket_qua:
-            kq, d = r["kq"], r["diem"] or {}
-            id_dong = self.bang.insert("", "end", values=(
-                r["file"], kq["sbd"] or "?", kq["ma_de"] or "?", d.get("tong_diem", ""),
-                d.get("dung_p1", ""), d.get("dung_p2", ""), d.get("dung_p3", ""),
-                "; ".join(kq["canh_bao"])), tags=("canh_bao",) if kq["canh_bao"] else ())
-            self.ket_qua[id_dong] = r
-        for ten, ly_do in loi:
-            self.bang.insert("", "end", values=(ten, "", "", "", "", "", "", f"LỖI: {ly_do}"), tags=("loi",))
+        self.ds_ket_qua = ket_qua
+        self.ds_loi = loi
+        self._cap_nhat_thong_ke(ket_qua, loi)
+        self._loc_bang()
+
+    def _loc_bang(self):
+        self.bang.delete(*self.bang.get_children())
+        self.ket_qua.clear()
+        che_do = self.bo_loc.get()
+        if che_do in ("tat_ca", "canh_bao"):
+            for r in self.ds_ket_qua:
+                kq, d = r["kq"], r["diem"] or {}
+                if che_do == "canh_bao" and not kq["canh_bao"]:
+                    continue
+                id_dong = self.bang.insert("", "end", values=(
+                    r["file"], kq["sbd"] or "?", kq["ma_de"] or "?", d.get("tong_diem", ""),
+                    d.get("dung_p1", ""), d.get("dung_p2", ""), d.get("dung_p3", ""),
+                    "; ".join(kq["canh_bao"])), tags=("canh_bao",) if kq["canh_bao"] else ())
+                self.ket_qua[id_dong] = r
+        if che_do in ("tat_ca", "loi"):
+            for ten, ly_do in self.ds_loi:
+                self.bang.insert("", "end", values=(ten, "", "", "", "", "", "", f"LỖI: {ly_do}"), tags=("loi",))
         dau_tien = self.bang.get_children()
         if dau_tien:
             self.bang.selection_set(dau_tien[0])
-        self._cap_nhat_thong_ke(ket_qua, loi)
+            self.bang.focus(dau_tien[0])
+            self._xem_truoc(None)
+        else:
+            self.nhan_anh.configure(image="", text="Không có phiếu nào trong bộ lọc này")
+            self.anh_dang_xem = None
+            self.bang_chi_tiet.delete(*self.bang_chi_tiet.get_children())
+            self.nhan_chi_tiet.configure(text="Không có phiếu nào trong bộ lọc này")
 
     def _cap_nhat_thong_ke(self, ket_qua, loi):
         tong = len(ket_qua) + len(loi)

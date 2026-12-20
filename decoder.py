@@ -6,8 +6,8 @@ Quy tắc cho mỗi nhóm ô loại trừ nhau (4 ô của 1 câu Phần I, 10 �
   - ô "chắc chắn" : điểm >= max(FILL_MIN, nền + FILL_MARGIN)
                     và (điểm - nền) >= MULTI_RATIO * (điểm ô tối nhất - nền)
       1 ô  -> chọn ô đó;  >= 2 ô -> tô nhiều ô (ghi "*", cảnh báo)
-  - không có ô chắc chắn: nếu đúng 1 ô vượt nền + WEAK_MARGIN và gấp WEAK_CONTRAST lần
-      ô tối thứ hai -> nhận là tô mờ (cảnh báo); còn vết mờ khác -> để trống (cảnh báo)
+  - không có ô chắc chắn: nếu đúng 1 ô vượt nền + WEAK_MARGIN và độ nổi trội (điểm - nền)
+      gấp WEAK_CONTRAST lần ô tối thứ hai -> nhận là tô mờ (cảnh báo); còn vết mờ khác -> để trống (cảnh báo)
   - ô "lệch tâm" không được nhận là tô mờ, chỉ cảnh báo: vành tại tâm dò được nhạt hơn
       VANH_LECH * trung vị vành của vùng, tức tâm thật nằm ngoài cửa sổ dò và lòng ô đo được
       đang dính viền in của ô (hàng 9 Phần III phiếu 0142 sau khi nắn lại)
@@ -50,8 +50,9 @@ def chon_o(diem, nen, lech=None):
     if not nghi:
         return TRONG, None, []
     giam_dan = np.sort(diem)[::-1]
-    thu_hai = giam_dan[1] if len(giam_dan) > 1 else 0.0
-    if (len(nghi) == 1 and giam_dan[0] >= config.WEAK_CONTRAST * max(thu_hai, 0.01)
+    thu_hai = giam_dan[1] if len(giam_dan) > 1 else nen
+    if (len(nghi) == 1
+            and (giam_dan[0] - nen) >= config.WEAK_CONTRAST * max(thu_hai - nen, 0.01)
             and not (lech is not None and lech[nghi[0]])):
         return nghi[0], MO, nghi
     return TRONG, KHONG_CHAC, nghi
