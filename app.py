@@ -51,8 +51,10 @@ class UngDung(tk.Tk):
         self.geometry("1280x760")
         self.hang_doi = queue.Queue()
         self.ket_qua = {}
+        self.dap_an_hien_tai = None
         self.dang_cham = False
         self.anh_dang_xem = None
+        self.chi_xem_sai = tk.BooleanVar(value=False)
 
         self.thu_muc_vao = tk.StringVar(value=config.INPUT_DIR)
         self.thu_muc_ra = tk.StringVar(value=config.OUTPUT_DIR)
@@ -124,10 +126,39 @@ class UngDung(tk.Tk):
         return khung
 
     def _tao_xem_truoc(self, cha):
-        khung = ttk.LabelFrame(cha, text="Ảnh kiểm tra (chọn một dòng)", padding=4)
-        self.nhan_anh = ttk.Label(khung, anchor="center", text="Chưa có ảnh")
+        so_tay = ttk.Notebook(cha)
+
+        tab_anh = ttk.Frame(so_tay, padding=4)
+        self.nhan_anh = ttk.Label(tab_anh, anchor="center", text="Chưa có ảnh")
         self.nhan_anh.pack(fill="both", expand=True)
-        return khung
+        so_tay.add(tab_anh, text="Ảnh kiểm tra")
+
+        tab_ct = ttk.Frame(so_tay, padding=4)
+        dau = ttk.Frame(tab_ct)
+        dau.pack(fill="x", pady=(0, 4))
+        self.nhan_chi_tiet = ttk.Label(dau, text="Chọn một thí sinh ở bảng bên trái")
+        self.nhan_chi_tiet.pack(side="left", fill="x", expand=True)
+        ttk.Checkbutton(dau, text="Chỉ xem câu sai", variable=self.chi_xem_sai,
+                        command=self._cap_nhat_chi_tiet).pack(side="right")
+
+        khung_bang = ttk.Frame(tab_ct)
+        khung_bang.pack(fill="both", expand=True)
+        cot = ("cau", "hs", "dap_an", "kq", "diem")
+        tieu_de = ("Câu", "HS tô", "Đáp án", "Kết quả", "Điểm")
+        rong = (75, 65, 65, 95, 50)
+        self.bang_chi_tiet = ttk.Treeview(khung_bang, columns=cot, show="headings")
+        for c, t, w in zip(cot, tieu_de, rong):
+            self.bang_chi_tiet.heading(c, text=t)
+            self.bang_chi_tiet.column(c, width=w, anchor="center")
+        self.bang_chi_tiet.tag_configure("dung", background="#e2efda")
+        self.bang_chi_tiet.tag_configure("mot_phan", background="#fff2cc")
+        self.bang_chi_tiet.tag_configure("sai", background="#fce4d6")
+        cuon = ttk.Scrollbar(khung_bang, orient="vertical", command=self.bang_chi_tiet.yview)
+        self.bang_chi_tiet.configure(yscrollcommand=cuon.set)
+        self.bang_chi_tiet.pack(side="left", fill="both", expand=True)
+        cuon.pack(side="right", fill="y")
+        so_tay.add(tab_ct, text="Chi tiết từng câu")
+        return so_tay
 
     def _tao_nhat_ky(self):
         khung = ttk.LabelFrame(self, text="Nhật ký", padding=4)
@@ -154,8 +185,11 @@ class UngDung(tk.Tk):
                 return False, None
         self.bang.delete(*self.bang.get_children())
         self.ket_qua.clear()
+        self.dap_an_hien_tai = dap_an
         self.nhan_anh.configure(image="", text="Chưa có ảnh")
         self.anh_dang_xem = None
+        self.bang_chi_tiet.delete(*self.bang_chi_tiet.get_children())
+        self.nhan_chi_tiet.configure(text="Chọn một thí sinh ở bảng bên trái")
         self.nhat_ky.configure(state="normal")
         self.nhat_ky.delete("1.0", "end")
         self.nhat_ky.configure(state="disabled")
@@ -232,7 +266,30 @@ class UngDung(tk.Tk):
         if dau_tien:
             self.bang.selection_set(dau_tien[0])
 
+    def _cap_nhat_chi_tiet(self):
+        self.bang_chi_tiet.delete(*self.bang_chi_tiet.get_children())
+        chon = self.bang.focus() or (self.bang.selection() or [""])[0]
+        if chon not in self.ket_qua:
+            self.nhan_chi_tiet.configure(text="Phiếu lỗi: không có chi tiết bài làm")
+            return
+        r = self.ket_qua[chon]
+        kq, d = r["kq"], r["diem"]
+        tom_tat = f"SBD {kq['sbd'] or '?'} | Mã đề {kq['ma_de'] or '?'}"
+        if d:
+            tom_tat += f" | Tổng: {d['tong_diem']}đ (P.I: {d['dung_p1']}, P.II: {d['dung_p2']}, P.III: {d['dung_p3']})"
+        elif self.dap_an_hien_tai:
+            tom_tat += " | Không có đáp án cho mã đề này"
+        else:
+            tom_tat += " | Chưa chọn file đáp án"
+        self.nhan_chi_tiet.configure(text=tom_tat)
+        chi_sai = self.chi_xem_sai.get()
+        for cau, hs, da, ket_qua, diem_str, tag in grader.chi_tiet(kq, self.dap_an_hien_tai):
+            if chi_sai and tag == "dung":
+                continue
+            self.bang_chi_tiet.insert("", "end", values=(cau, hs, da, ket_qua, diem_str), tags=(tag,))
+
     def _xem_truoc(self, _event):
+        self._cap_nhat_chi_tiet()
         chon = self.bang.focus() or (self.bang.selection() or [""])[0]
         if chon not in self.ket_qua:
             self.nhan_anh.configure(image="", text="Phiếu lỗi: không có ảnh kiểm tra")

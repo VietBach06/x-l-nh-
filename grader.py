@@ -118,3 +118,53 @@ def cham(kq, dap_an):
         "dung_p1": f"{dung1}/{len(da[1])}", "dung_p2": f"{y_dung2}/{4 * len(da[2])} ý",
         "dung_p3": f"{dung3}/{len(da[3])}",
     }, None
+
+
+def chi_tiet(kq, dap_an=None):
+    """Trả về danh sách dòng đối chiếu từng câu cho giao diện xem chi tiết:
+    [(nhãn_câu, hs_tô, đáp_án, kết_quả, điểm_str, tag)],
+    tag in ('dung', 'mot_phan', 'sai', 'chua_cham')."""
+    ma = khoa_ma_de(kq["ma_de"]) if kq.get("ma_de") else ""
+    da = dap_an.get(ma) if dap_an else None
+    dong = []
+
+    if da is not None:
+        for cau in sorted(da[1]):
+            dung, diem = da[1][cau]
+            hs = kq["phan1"][cau - 1]
+            if hs == dung:
+                dong.append((f"P.I - {cau}", hs, dung, "Đúng", f"{diem:g}", "dung"))
+            else:
+                tt = "Tô nhiều" if hs == "*" else ("Bỏ trống" if not hs else "Sai")
+                dong.append((f"P.I - {cau}", hs or "_", dung, tt, "0", "sai"))
+
+        for cau in sorted(da[2]):
+            dung_chuan, _ = da[2][cau]
+            dung_hien = dung_chuan.replace("D", "Đ")
+            hs_goc = kq["phan2"][cau - 1]
+            tra_loi = _chuan_hoa_p2(hs_goc)
+            so_y = sum(1 for a, b in zip(tra_loi, dung_chuan) if a == b)
+            d = config.DIEM_P2_THEO_SO_Y_DUNG.get(so_y, 0.0)
+            tag = "dung" if so_y == 4 else ("sai" if so_y == 0 else "mot_phan")
+            dong.append((f"P.II - {cau}", hs_goc or "____", dung_hien, f"Đúng {so_y}/4 ý", f"{d:g}", tag))
+
+        for cau in sorted(da[3]):
+            dung, diem = da[3][cau]
+            hs = kq["phan3"][cau - 1]
+            if _cung_dap_so(hs, dung):
+                dong.append((f"P.III - {cau}", hs, dung, "Đúng", f"{diem:g}", "dung"))
+            else:
+                tt = "Bỏ trống" if not hs else "Sai"
+                dong.append((f"P.III - {cau}", hs or "_", dung, tt, "0", "sai"))
+        return dong
+
+    for i, hs in enumerate(kq["phan1"], start=1):
+        if hs:
+            dong.append((f"P.I - {i}", hs, "-", "Chưa chấm", "", "chua_cham"))
+    for i, hs in enumerate(kq["phan2"], start=1):
+        if hs:
+            dong.append((f"P.II - {i}", hs, "-", "Chưa chấm", "", "chua_cham"))
+    for i, hs in enumerate(kq["phan3"], start=1):
+        if hs:
+            dong.append((f"P.III - {i}", hs, "-", "Chưa chấm", "", "chua_cham"))
+    return dong
