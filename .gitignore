@@ -1,0 +1,14 @@
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local datasets & generated grading outputs
+input/
+output/kiem_tra/
+output/ket_qua.csv
+output/output.json
+output/danh_gia*.csv
+output/warped_buoc*.jpg
+output/warped_warped_*.jpg
