@@ -220,7 +220,7 @@ class UngDung(tk.Tk):
             return
         ok, dap_an = self._chuan_bi()
         if ok:
-            self._chay(cham_anh_le, list(cac_file), self.thu_muc_ra.get(), dap_an)
+            self._chay(cham_anh_le, list(cac_file), self.thu_muc_ra.get(), self.da_nan.get(), dap_an)
 
     def _luong_cham(self, ham, *tham_so):
         """Chạy ở luồng riêng để cửa sổ không bị treo; chỉ gửi dữ liệu qua hàng đợi."""

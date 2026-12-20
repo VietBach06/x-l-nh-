@@ -118,13 +118,13 @@ def cham_thu_muc(thu_muc_vao, thu_muc_ra=None, da_nan=False, dap_an=None, in_ra=
     return cham_cac_anh(thu_muc_vao, files, thu_muc_ra, da_nan, dap_an, in_ra)
 
 
-def cham_anh_le(cac_duong_dan, thu_muc_ra=None, dap_an=None, in_ra=print):
+def cham_anh_le(cac_duong_dan, thu_muc_ra=None, da_nan=False, dap_an=None, in_ra=print):
     """Chấm một hoặc vài ảnh chọn lẻ (giao diện dùng). Xem cham_cac_anh."""
     cac_duong_dan = [os.path.abspath(p) for p in cac_duong_dan]
     goc = os.path.commonpath([os.path.dirname(p) for p in cac_duong_dan])
     in_ra(f"Đang xử lý {len(cac_duong_dan)} ảnh phiếu ...")
     return cham_cac_anh(goc, [os.path.relpath(p, goc) for p in cac_duong_dan],
-                        thu_muc_ra or config.OUTPUT_DIR, False, dap_an, in_ra)
+                        thu_muc_ra or config.OUTPUT_DIR, da_nan, dap_an, in_ra)
 
 
 def cham_cac_anh(thu_muc_vao, files, thu_muc_ra, da_nan=False, dap_an=None, in_ra=print):
