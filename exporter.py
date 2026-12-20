@@ -86,51 +86,82 @@ def ghi_json(duong_dan, cac_phieu):
         json.dump(cac_phieu, f, ensure_ascii=False, indent=4)
 
 
-MAU_DAP_AN_DUNG = (255, 110, 0)  # Xanh dương (BGR): khoanh ô đáp án đúng khi thí sinh làm sai
+MAU_DAP_AN_DUNG = (255, 110, 0)  # Xanh dương (BGR): khung đáp án đúng khi thí sinh làm sai
+MAU_SAI = (0, 0, 255)            # Đỏ (BGR): ô thí sinh tô sai so với đáp án
 
 
-def _ve_dap_an_sai(anh, kq, dap_an):
-    """Nếu có đáp án cho mã đề này, vẽ khung vuông xanh dương quanh đáp án đúng của các câu sai."""
+def _thong_tin_cham_anh(kq, dap_an):
+    """Nếu có đáp án cho mã đề này, trả về (tap_tam_sai, vung_p3_sai, ds_khung_dap_an_dung).
+    Nếu không có đáp án -> None."""
     if not dap_an or not kq.get("ma_de"):
-        return False
+        return None
     da = dap_an.get(grader.khoa_ma_de(kq["ma_de"]))
     if da is None:
-        return False
+        return None
     tam_p1 = kq.get("tam", {}).get("p1")
     tam_p2 = kq.get("tam", {}).get("p2")
-    r = 11
+    o_sai, p3_sai, khung_dung = set(), [], []
+
     for cau, (dung, _) in da[1].items():
-        if kq["phan1"][cau - 1] != dung and dung in "ABCD":
-            cot = "ABCD".index(dung)
-            if tam_p1 is not None:
-                x, y = int(tam_p1[cau - 1][cot][0]), int(tam_p1[cau - 1][cot][1])
-            else:
-                khoi, hang = divmod(cau - 1, 10)
-                x = int(round(config.P1_COLS_X[khoi][cot]))
-                y = int(round(config.P1_ROWS_Y[hang]))
-            cv2.rectangle(anh, (x - r, y - r), (x + r, y + r), MAU_DAP_AN_DUNG, 3, cv2.LINE_AA)
+        hs = kq["phan1"][cau - 1]
+        if hs != dung:
+            if hs in "ABCD" and tam_p1 is not None:
+                c_hs = "ABCD".index(hs)
+                o_sai.add((int(tam_p1[cau - 1][c_hs][0]), int(tam_p1[cau - 1][c_hs][1])))
+            if dung in "ABCD":
+                cot = "ABCD".index(dung)
+                if tam_p1 is not None:
+                    x, y = int(tam_p1[cau - 1][cot][0]), int(tam_p1[cau - 1][cot][1])
+                else:
+                    khoi, hang = divmod(cau - 1, 10)
+                    x, y = int(round(config.P1_COLS_X[khoi][cot])), int(round(config.P1_ROWS_Y[hang]))
+                khung_dung.append((x, y))
+
     for cau, (dung_chuan, _) in da[2].items():
         tra_loi = grader._chuan_hoa_p2(kq["phan2"][cau - 1])
         khoi, phu = divmod(cau - 1, 2)
         for y_idx, ch in enumerate(dung_chuan):
-            if y_idx >= len(tra_loi) or tra_loi[y_idx] != ch:
+            ch_hs = tra_loi[y_idx] if y_idx < len(tra_loi) else ""
+            if ch_hs != ch:
+                if ch_hs in ("D", "S") and tam_p2 is not None:
+                    o_hs = 0 if ch_hs == "D" else 1
+                    o_sai.add((int(tam_p2[cau - 1][y_idx][o_hs][0]), int(tam_p2[cau - 1][y_idx][o_hs][1])))
                 o_idx = 0 if ch == "D" else 1
                 if tam_p2 is not None:
                     x, y = int(tam_p2[cau - 1][y_idx][o_idx][0]), int(tam_p2[cau - 1][y_idx][o_idx][1])
                 else:
                     x = int(round(config.P2_COLS_X[khoi][phu * 2 + o_idx]))
                     y = int(round(config.P2_ROWS_Y[y_idx]))
-                cv2.rectangle(anh, (x - r, y - r), (x + r, y + r), MAU_DAP_AN_DUNG, 3, cv2.LINE_AA)
-    return True
+                khung_dung.append((x, y))
+
+    for cau, (dung, _) in da[3].items():
+        if not grader._cung_dap_so(kq["phan3"][cau - 1], dung):
+            cac_x = config.P3_COLS_X[cau - 1]
+            p3_sai.append((cac_x[0] - 15, cac_x[-1] + 15))
+
+    return o_sai, p3_sai, khung_dung
 
 
 def ve_ket_qua(warped, kq, diem=None, dap_an=None):
-    """Vẽ vòng tròn quanh các ô đã nhận / nghi ngờ, khung xanh dương quanh đáp án đúng của câu sai
-    (nếu có dap_an), và in SBD, mã đề, điểm lên góc ảnh."""
+    """Vẽ vòng tròn quanh các ô đã nhận / nghi ngờ:
+    - Không có đáp án: xanh lá = rõ, cam = mờ, đỏ = tô nhiều, tím = không chắc.
+    - Có đáp án: xanh lá = đúng, đỏ = tô sai / tô nhiều, khung xanh dương = đáp án đúng của câu sai."""
     anh = warped.copy()
+    cham_anh = _thong_tin_cham_anh(kq, dap_an)
+    o_sai, p3_sai, khung_dung = cham_anh if cham_anh is not None else (set(), [], [])
+
     for x, y, trang_thai in kq["danh_dau"]:
-        cv2.circle(anh, (x, y), 10, MAU[trang_thai], 3, cv2.LINE_AA)
-    co_dap_an = _ve_dap_an_sai(anh, kq, dap_an)
+        mau = MAU[trang_thai]
+        if cham_anh is not None and trang_thai == decoder.CHAC:
+            la_p3_sai = y >= config.P3_MINUS_Y - 15 and any(x0 <= x <= x1 for x0, x1 in p3_sai)
+            if (x, y) in o_sai or la_p3_sai:
+                mau = MAU_SAI
+        cv2.circle(anh, (x, y), 10, mau, 3, cv2.LINE_AA)
+
+    r = 11
+    for x, y in khung_dung:
+        cv2.rectangle(anh, (x - r, y - r), (x + r, y + r), MAU_DAP_AN_DUNG, 3, cv2.LINE_AA)
+
     dong_dau = f"SBD {kq['sbd'] or '?'}  MA DE {kq['ma_de'] or '?'}"
     if diem:
         dong_dau += f"  DIEM {diem['tong_diem']}"
@@ -140,7 +171,7 @@ def ve_ket_qua(warped, kq, diem=None, dap_an=None):
         cv2.putText(anh, f"{len(kq['canh_bao'])} canh bao - xem file CSV", (20, y_chu),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2, cv2.LINE_AA)
         y_chu += 26
-    if co_dap_an:
-        cv2.putText(anh, "Khung xanh duong = dap an dung (cau sai)", (20, y_chu),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, MAU_DAP_AN_DUNG, 2, cv2.LINE_AA)
+    if cham_anh is not None:
+        cv2.putText(anh, "Xanh la: dung | Do: sai | Khung xanh duong: dap an dung", (20, y_chu),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.52, MAU_DAP_AN_DUNG, 2, cv2.LINE_AA)
     return anh
