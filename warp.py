@@ -31,7 +31,26 @@ def find_marks(gray):
         if 0.005 < rel_w < 0.03 and 1.0 < ratio < 6 and fill > 0.6:
             marks.append((cx, cy))
     return marks
-
+    
+def find_marks_thich_nghi(gray):
+    """Tìm vạch định vị bằng ngưỡng thích nghi (dự phòng khi ảnh có bóng đổ / sáng không đều)."""
+    w = gray.shape[1]
+    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+    block = max(25, int(w * 0.03) | 1)
+    th = cv2.adaptiveThreshold(blur, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, block, 12)
+    contours, _ = cv2.findContours(th, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    marks = []
+    for cnt in contours:
+        (cx, cy), (rw, rh), _ = cv2.minAreaRect(cnt)
+        dai, ngan = max(rw, rh), min(rw, rh)
+        if ngan < 1:
+            continue
+        ratio = dai / ngan
+        fill = cv2.contourArea(cnt) / (rw * rh)
+        rel_w = (dai + 1) / w
+        if 0.005 < rel_w < 0.03 and 1.0 < ratio < 6 and fill > 0.6:
+            marks.append((cx, cy))
+    return marks
 
 def _cot_ben_phai(marks, img_w):
     """Chọn các vạch nằm trên đường gần thẳng đứng ở phía phải nhất (chịu được ảnh nghiêng, có lề).
@@ -384,6 +403,11 @@ def warp_paper(image, debug=False):
     tien_xu_ly = False
     all_marks = find_marks(gray)
     marks, dst_marks, ly_do = ghep_vach(all_marks, gray.shape[1])
+    if marks is None and not ly_do.startswith("Không đúng mẫu"):
+        all_marks3 = find_marks_thich_nghi(gray)
+        marks3, dst3, ly_do3 = ghep_vach(all_marks3, gray.shape[1])
+        if marks3 is not None:
+            all_marks, marks, dst_marks, tien_xu_ly = all_marks3, marks3, dst3, True
     if marks is None and not ly_do.startswith("Không đúng mẫu"):
         _, tang_cuong = preprocess.preprocess_image(image)
         all_marks2 = find_marks(tang_cuong)
