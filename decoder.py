@@ -189,4 +189,5 @@ def giai_ma(do):
         g.canh_bao.append(f"{phan}: {so_nhom} nhóm ô nằm ngoài ảnh (phiếu bị cắt) -> không đọc được")
     kq["canh_bao"] = g.canh_bao
     kq["danh_dau"] = g.danh_dau
+    kq["tam"] = {"p1": do["p1"]["tam"], "p2": do["p2"]["tam"]}
     return kq

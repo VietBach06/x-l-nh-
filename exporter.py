@@ -96,22 +96,31 @@ def _ve_dap_an_sai(anh, kq, dap_an):
     da = dap_an.get(grader.khoa_ma_de(kq["ma_de"]))
     if da is None:
         return False
+    tam_p1 = kq.get("tam", {}).get("p1")
+    tam_p2 = kq.get("tam", {}).get("p2")
     r = 11
     for cau, (dung, _) in da[1].items():
         if kq["phan1"][cau - 1] != dung and dung in "ABCD":
-            khoi, hang = divmod(cau - 1, 10)
-            x = int(round(config.P1_COLS_X[khoi]["ABCD".index(dung)]))
-            y = int(round(config.P1_ROWS_Y[hang]))
-            cv2.rectangle(anh, (x - r, y - r), (x + r, y + r), MAU_DAP_AN_DUNG, 2)
+            cot = "ABCD".index(dung)
+            if tam_p1 is not None:
+                x, y = int(tam_p1[cau - 1][cot][0]), int(tam_p1[cau - 1][cot][1])
+            else:
+                khoi, hang = divmod(cau - 1, 10)
+                x = int(round(config.P1_COLS_X[khoi][cot]))
+                y = int(round(config.P1_ROWS_Y[hang]))
+            cv2.rectangle(anh, (x - r, y - r), (x + r, y + r), MAU_DAP_AN_DUNG, 3, cv2.LINE_AA)
     for cau, (dung_chuan, _) in da[2].items():
         tra_loi = grader._chuan_hoa_p2(kq["phan2"][cau - 1])
         khoi, phu = divmod(cau - 1, 2)
         for y_idx, ch in enumerate(dung_chuan):
             if y_idx >= len(tra_loi) or tra_loi[y_idx] != ch:
                 o_idx = 0 if ch == "D" else 1
-                x = int(round(config.P2_COLS_X[khoi][phu * 2 + o_idx]))
-                y = int(round(config.P2_ROWS_Y[y_idx]))
-                cv2.rectangle(anh, (x - r, y - r), (x + r, y + r), MAU_DAP_AN_DUNG, 2)
+                if tam_p2 is not None:
+                    x, y = int(tam_p2[cau - 1][y_idx][o_idx][0]), int(tam_p2[cau - 1][y_idx][o_idx][1])
+                else:
+                    x = int(round(config.P2_COLS_X[khoi][phu * 2 + o_idx]))
+                    y = int(round(config.P2_ROWS_Y[y_idx]))
+                cv2.rectangle(anh, (x - r, y - r), (x + r, y + r), MAU_DAP_AN_DUNG, 3, cv2.LINE_AA)
     return True
 
 
@@ -120,18 +129,18 @@ def ve_ket_qua(warped, kq, diem=None, dap_an=None):
     (nếu có dap_an), và in SBD, mã đề, điểm lên góc ảnh."""
     anh = warped.copy()
     for x, y, trang_thai in kq["danh_dau"]:
-        cv2.circle(anh, (x, y), 10, MAU[trang_thai], 2)
+        cv2.circle(anh, (x, y), 10, MAU[trang_thai], 3, cv2.LINE_AA)
     co_dap_an = _ve_dap_an_sai(anh, kq, dap_an)
     dong_dau = f"SBD {kq['sbd'] or '?'}  MA DE {kq['ma_de'] or '?'}"
     if diem:
         dong_dau += f"  DIEM {diem['tong_diem']}"
-    cv2.putText(anh, dong_dau, (20, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
+    cv2.putText(anh, dong_dau, (20, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2, cv2.LINE_AA)
     y_chu = 60
     if kq["canh_bao"]:
         cv2.putText(anh, f"{len(kq['canh_bao'])} canh bao - xem file CSV", (20, y_chu),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2, cv2.LINE_AA)
         y_chu += 26
     if co_dap_an:
         cv2.putText(anh, "Khung xanh duong = dap an dung (cau sai)", (20, y_chu),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, MAU_DAP_AN_DUNG, 2)
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, MAU_DAP_AN_DUNG, 2, cv2.LINE_AA)
     return anh

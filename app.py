@@ -33,13 +33,14 @@ def mo_file(duong_dan):
         messagebox.showwarning("Không thấy", duong_dan)
 
 
-def anh_tk(duong_dan, cao):
-    """Đọc ảnh, thu nhỏ về chiều cao cao, trả về tk.PhotoImage (None nếu không đọc được)."""
+def anh_tk(duong_dan, rong, cao):
+    """Đọc ảnh, co vừa khung (rong x cao) giữ tỉ lệ, trả về tk.PhotoImage (None nếu không đọc được)."""
     anh = doc_anh(duong_dan)
     if anh is None:
         return None
-    ti_le = cao / anh.shape[0]
-    anh = cv2.resize(anh, (max(1, int(anh.shape[1] * ti_le)), cao), interpolation=cv2.INTER_AREA)
+    h, w = anh.shape[:2]
+    ti_le = min(1.0, rong / w, cao / h)
+    anh = cv2.resize(anh, (max(1, int(w * ti_le)), max(1, int(h * ti_le))), interpolation=cv2.INTER_AREA)
     ok, png = cv2.imencode(".png", anh)
     return tk.PhotoImage(data=base64.b64encode(png.tobytes())) if ok else None
 
@@ -346,8 +347,9 @@ class UngDung(tk.Tk):
             self.nhan_anh.configure(image="", text="Phiếu lỗi: không có ảnh kiểm tra")
             self.anh_dang_xem = None
             return
-        cao = max(200, min(CAO_XEM_TRUOC, self.nhan_anh.winfo_height() - 8))
-        self.anh_dang_xem = anh_tk(self.ket_qua[chon]["anh_kiem_tra"], cao)
+        rong = max(240, self.nhan_anh.winfo_width() - 8)
+        cao = max(320, self.nhan_anh.winfo_height() - 8)
+        self.anh_dang_xem = anh_tk(self.ket_qua[chon]["anh_kiem_tra"], rong, cao)
         if self.anh_dang_xem is None:
             self.nhan_anh.configure(image="", text="Không đọc được ảnh kiểm tra")
         else:
