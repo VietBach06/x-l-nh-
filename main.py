@@ -21,6 +21,7 @@ import decoder
 import detector
 import exporter
 import grader
+import pdf_io
 from image_io import doc_anh, ghi_anh
 from warp import warp_paper
 
@@ -125,6 +126,20 @@ def cham_anh_le(cac_duong_dan, thu_muc_ra=None, da_nan=False, dap_an=None, in_ra
     in_ra(f"Đang xử lý {len(cac_duong_dan)} ảnh phiếu ...")
     return cham_cac_anh(goc, [os.path.relpath(p, goc) for p in cac_duong_dan],
                         thu_muc_ra or config.OUTPUT_DIR, da_nan, dap_an, in_ra)
+
+
+def cham_pdf(cac_duong_dan_pdf, thu_muc_ra=None, dap_an=None, in_ra=print, dpi=200):
+    """Tách các file PDF nhiều trang thành ảnh rồi chấm toàn bộ các trang. Xem cham_cac_anh."""
+    thu_muc_ra = thu_muc_ra or config.OUTPUT_DIR
+    cac_duong_dan_pdf = [os.path.abspath(p) for p in cac_duong_dan_pdf]
+    thu_muc_trang = os.path.join(thu_muc_ra, "pdf_trang")
+    in_ra(f"Đang tách {len(cac_duong_dan_pdf)} file PDF ...")
+    files = pdf_io.tach_pdf_ra_thu_muc(cac_duong_dan_pdf, thu_muc_trang, dpi=dpi, in_ra=in_ra)
+    if not files:
+        in_ra("Không tìm thấy trang nào trong file PDF.")
+        return [], [], None
+    in_ra(f"Đang chấm {len(files)} trang phiếu trích từ PDF ...")
+    return cham_cac_anh(thu_muc_trang, files, thu_muc_ra, False, dap_an, in_ra)
 
 
 def cham_cac_anh(thu_muc_vao, files, thu_muc_ra, da_nan=False, dap_an=None, in_ra=print):
@@ -240,9 +255,12 @@ def main(argv):
     else:
         print("Không có file đáp án -> chỉ đọc phiếu, không tính điểm")
     try:
-        cham_thu_muc(thu_muc_vao, da_nan=da_nan, dap_an=dap_an)
-    except FileNotFoundError as e:
-        print(f"{e}\nHãy tạo thư mục đó và chép ảnh phiếu vào, hoặc chạy: python main.py <thư_mục_ảnh>")
+        if os.path.isfile(thu_muc_vao) and thu_muc_vao.lower().endswith(".pdf"):
+            cham_pdf([thu_muc_vao], dap_an=dap_an)
+        else:
+            cham_thu_muc(thu_muc_vao, da_nan=da_nan, dap_an=dap_an)
+    except (FileNotFoundError, RuntimeError) as e:
+        print(f"{e}\nHãy tạo thư mục đó và chép ảnh phiếu vào, hoặc chạy: python main.py <thư_mục_ảnh_hoặc_file.pdf>")
         return 1
     return 0
 

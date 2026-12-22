@@ -19,8 +19,9 @@ import cv2
 
 import config
 import grader
+import pdf_io
 from image_io import doc_anh
-from main import DUOI_ANH, cham_anh_le, cham_thu_muc
+from main import DUOI_ANH, cham_anh_le, cham_pdf, cham_thu_muc
 
 CAO_XEM_TRUOC = 560
 
@@ -105,6 +106,8 @@ class UngDung(tk.Tk):
         self.nut_cham.pack(side="left")
         self.nut_anh_le = ttk.Button(nut, text="Chọn ảnh lẻ và chấm...", command=self._cham_anh_le)
         self.nut_anh_le.pack(side="left", padx=6)
+        self.nut_pdf = ttk.Button(nut, text="Chấm file PDF...", command=self._cham_pdf)
+        self.nut_pdf.pack(side="left", padx=(0, 6))
         ttk.Checkbutton(nut, text="Ảnh đã nắn sẵn (warped_*.jpg)", variable=self.da_nan).pack(side="left", padx=6)
         ttk.Separator(nut, orient="vertical").pack(side="left", fill="y", padx=8)
         ra = self.thu_muc_ra
@@ -237,6 +240,7 @@ class UngDung(tk.Tk):
         self.dang_cham = True
         self.nut_cham.configure(state="disabled", text="Đang chấm...")
         self.nut_anh_le.configure(state="disabled")
+        self.nut_pdf.configure(state="disabled")
         threading.Thread(target=self._luong_cham, args=(ham,) + tham_so, daemon=True).start()
 
     def _cham_thu_muc(self):
@@ -255,6 +259,23 @@ class UngDung(tk.Tk):
         ok, dap_an = self._chuan_bi()
         if ok:
             self._chay(cham_anh_le, list(cac_file), self.thu_muc_ra.get(), self.da_nan.get(), dap_an)
+
+    def _cham_pdf(self):
+        if self.dang_cham:
+            return
+        if not pdf_io.co_ho_tro_pdf():
+            messagebox.showerror("Thiếu thư viện PDF", "Chưa cài pypdfium2. Hãy chạy: pip install pypdfium2")
+            return
+        cac_pdf = filedialog.askopenfilenames(
+            title="Chọn file PDF phiếu trắc nghiệm (hỗ trợ nhiều trang)",
+            initialdir=self.thu_muc_vao.get() if os.path.isdir(self.thu_muc_vao.get()) else config.BASE_DIR,
+            filetypes=[("File PDF", "*.pdf *.PDF"), ("Tất cả", "*.*")],
+        )
+        if not cac_pdf:
+            return
+        ok, dap_an = self._chuan_bi()
+        if ok:
+            self._chay(cham_pdf, list(cac_pdf), self.thu_muc_ra.get(), dap_an)
 
     def _luong_cham(self, ham, *tham_so):
         """Chạy ở luồng riêng để cửa sổ không bị treo; chỉ gửi dữ liệu qua hàng đợi."""
@@ -285,6 +306,7 @@ class UngDung(tk.Tk):
         self.dang_cham = False
         self.nut_cham.configure(state="normal", text="Chấm cả thư mục")
         self.nut_anh_le.configure(state="normal")
+        self.nut_pdf.configure(state="normal")
 
     def _hien_ket_qua(self, ket_qua, loi):
         self.ds_ket_qua = ket_qua

@@ -12,3 +12,4 @@ output/output.json
 output/danh_gia*.csv
 output/warped_buoc*.jpg
 output/warped_warped_*.jpg
+output/pdf_trang/
